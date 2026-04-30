@@ -20,6 +20,7 @@ export interface IIngresso extends Document {
     status: StatusIngresso;
     expiresAt?: Date; 
     createdAt: Date;
+    isTransferindo: boolean;
     updatedAt: Date;
 }
 
@@ -61,6 +62,10 @@ const ingressoSchema = new Schema<IIngresso>({
         required: true,
         enum: ['Pago', 'Pendente', 'Cancelado', 'Recusado', 'Expirado', 'Reembolsado'],
         default: 'Pendente'
+    },
+    isTransferindo: {
+        type: Boolean,
+        default: false
     },
     expiresAt: {
         type: Date,
