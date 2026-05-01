@@ -497,46 +497,59 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
  * @param token - Token JWT de verificação
  * @redirect Para frontend com token de autenticação
  */
-router.get('/verify/:token', async (req: Request, res: Response) => {
+router.post('/verify/:token', async (req: Request, res: Response) => {
     try {
         const { token } = req.params;
 
-        // 🔒 VALIDAÇÃO DE SEGURANÇA: Limite de tamanho para token
         if (token.length > 1024) {
-            // Redireciona para página de falha no frontend
-            return res.redirect(`${process.env.FRONTEND_URL}/login?status=error`);
+            return res.status(400).json({ message: 'Token com tamanho inválido.' });
         }
 
-        // Verifica e decodifica token
         const decoded = jwt.verify(token, SECRET) as ITokenPayload;
-
-        // Busca usuário com token de verificação
         const user: IUser | null = await User.findOne({ _id: decoded.userId, verificationToken: token });
 
         if (!user) {
-            // Redireciona para página de token inválido
-            return res.redirect(`${process.env.FRONTEND_URL}/login?status=invalid_token`);
+            return res.status(400).json({ message: 'Token de verificação inválido ou expirado.' });
         }
 
-        // Marca usuário como verificado e limpa token
+        // 1. Marca como verificado
         user.isVerified = true;
         user.verificationToken = undefined;
         await user.save();
 
-        // --- 🚀 AUTOLOGIN APÓS VERIFICAÇÃO ---
+        // 2. Busca o perfil para os dados padrão
+        const perfil: IPerfil | null = await Perfil.findOne({ userId: user._id });
 
-        // 1. Gera token de login (igual ao da rota /login)
+        const userDataForResponse: IUserDataResponse = {
+            _id: user._id,
+            nome: user.nome,
+            email: user.email,
+            role: user.role,
+            imagemPerfil: getImagemPerfilPath(user.imagemPerfil),
+            mercadoPagoAccountId: perfil ? perfil.mercadoPagoAccountId : null
+        };
+
+        // 3. Gera a chave de acesso final
         const loginToken = jwt.sign({ userId: user._id, role: user.role }, SECRET, { expiresIn: '7d' });
 
-        // 2. Redireciona para frontend com token como parâmetro
-        const redirectUrl = `${process.env.FRONTEND_URL}/auth/callback?token=${loginToken}`;
+        // 4. Injeta o Cookie silenciosamente (A verdadeira segurança)
+        const cookieOptions: CookieOptions = {
+            httpOnly: true,
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            secure: isProduction,
+            sameSite: isProduction ? 'none' : 'lax',
+        };
 
-        res.redirect(redirectUrl);
+        res.cookie('authToken', loginToken, cookieOptions);
+
+        res.status(200).json({
+            message: 'E-mail verificado e login realizado com sucesso!',
+            user: userDataForResponse
+        });
 
     } catch (err: any) {
         console.error("Erro na verificação de e-mail:", err);
-        // Redireciona para página de erro no frontend
-        res.redirect(`${process.env.FRONTEND_URL}/login?status=error`);
+        res.status(400).json({ message: 'Erro ao validar o token de segurança.' });
     }
 });
 
@@ -601,7 +614,7 @@ router.post('/register', upload.single('imagemPerfil'), async (req: Request, res
             await user.save();
 
             // Gera link de verificação
-            const verificationLink = `${process.env.BASE_URL}/api/users/verify/${verificationToken}`;
+            const verificationLink = `${process.env.FRONTEND_URL}/verificar-email/${verificationToken}`;
 
             // Template de email de verificação
             const emailHtml = `
@@ -616,7 +629,7 @@ router.post('/register', upload.single('imagemPerfil'), async (req: Request, res
             // Envia email de verificação
             await enviarEmail({
                 to: user.email,
-                subject: '✅ Verifique seu e-mail para ativar sua conta na NaVibe Eventos!',
+                subject: '✅ Verifique seu e-mail para ativar sua conta na VibeTicket Eventos!',
                 html: emailHtml
             });
         } else {
