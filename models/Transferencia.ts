@@ -16,6 +16,7 @@ export interface ITransferencia extends Document {
     valorTaxa: number; // O valor calculado dos 7% ou 10%
     status: StatusTransferencia;
     paymentId?: string; // ID do Mercado Pago gerado para pagar a taxa/revenda
+    preferenceUrl?: string;
     expiresAt: Date; // Tempo limite para o destinatário aceitar/pagar (Ex: 24h)
     createdAt: Date;
     updatedAt: Date;
@@ -36,6 +37,7 @@ const transferenciaSchema = new Schema<ITransferencia>({
         default: 'Pendente' 
     },
     paymentId: { type: String },
+    preferenceUrl: { type: String },
     expiresAt: { type: Date, required: true }
 }, { timestamps: true });
 

@@ -9,6 +9,8 @@ import carrinhoRoutes from './carrinhoRoutes';
 import ingressoRoutes from './ingressoRoutes';
 import adminRoutes from './adminRoutes';
 import chatRoutes from './chat';
+import transferRoutes from './transferRoutes';
+
 
 const router = Router();
 
@@ -24,6 +26,7 @@ router.use('/carrinho', carrinhoRoutes);
 router.use('/ingressos', ingressoRoutes);
 router.use('/admin', adminRoutes);
 router.use('/chat', chatRoutes);
+router.use('/transferencias', transferRoutes);
 
 // Você pode mover sua rota temporária para cá também
 router.get('/eventos/verificar-estoque/:id', (req, res) => {
